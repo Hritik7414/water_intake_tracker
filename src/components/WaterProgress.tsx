@@ -9,6 +9,7 @@ interface WaterProgressProps {
 function WaterProgress({ progress, waterIntake, dailyGoal }: WaterProgressProps) {
   const clampedProgress = Math.min(progress, 100);
   const fillHeight = clampedProgress;
+  const remaining = Math.max(dailyGoal - waterIntake, 0);
 
   return (
     <div className="flex flex-col items-center">
@@ -82,7 +83,7 @@ function WaterProgress({ progress, waterIntake, dailyGoal }: WaterProgressProps)
           </div>
         ) : (
           <div className="space-y-2">
-            <p className="text-2xl font-light text-white">{dailyGoal - waterIntake}ml to go</p>
+            <p className="text-2xl font-light text-white">{remaining}ml to go</p>
             <p className="text-blue-200 text-sm">Stay hydrated, stay focused</p>
           </div>
         )}

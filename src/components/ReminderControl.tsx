@@ -1,4 +1,5 @@
 import { Bell, BellOff } from 'lucide-react';
+import { useState } from 'react';
 
 interface ReminderControlProps {
   enabled: boolean;
@@ -9,6 +10,15 @@ interface ReminderControlProps {
 
 function ReminderControl({ enabled, interval, onToggle, onIntervalChange }: ReminderControlProps) {
   const intervals = [30, 60, 90, 120];
+  const [customInterval, setCustomInterval] = useState('');
+
+  const handleCustomInterval = () => {
+    const mins = parseInt(customInterval);
+    if (mins && mins > 0) {
+      onIntervalChange(mins);
+      setCustomInterval('');
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -56,6 +66,23 @@ function ReminderControl({ enabled, interval, onToggle, onIntervalChange }: Remi
                 {mins}m
               </button>
             ))}
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              type="number"
+              min={5}
+              value={customInterval}
+              onChange={(e) => setCustomInterval(e.target.value)}
+              placeholder="Custom minutes (min 5)"
+              className="flex-1 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white placeholder-blue-200/50 focus:outline-none focus:ring-2 focus:ring-blue-300"
+            />
+            <button
+              onClick={handleCustomInterval}
+              className="px-4 py-2 rounded-lg bg-blue-500/30 border border-blue-300/30 text-white hover:bg-blue-500/40 transition-all duration-300"
+            >
+              Set
+            </button>
           </div>
         </div>
       )}

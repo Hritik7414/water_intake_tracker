@@ -7,6 +7,7 @@ import DailyTip from './components/DailyTip';
 import Stats from './components/Stats';
 
 const DAILY_GOAL = 2000;
+const MIN_REMINDER_INTERVAL = 5;
 
 interface WaterLog {
   amount: number;
@@ -16,9 +17,11 @@ interface WaterLog {
 function App() {
   const [waterIntake, setWaterIntake] = useState(0);
   const [logs, setLogs] = useState<WaterLog[]>([]);
+  const [dailyGoal, setDailyGoal] = useState(DAILY_GOAL);
   const [reminderEnabled, setReminderEnabled] = useState(false);
   const [reminderInterval, setReminderInterval] = useState(60);
   const [customAmount, setCustomAmount] = useState('');
+  const [customGoal, setCustomGoal] = useState('');
 
   useEffect(() => {
     const savedData = localStorage.getItem('waterTrackerData');
@@ -36,6 +39,14 @@ function App() {
       const settings = JSON.parse(savedReminder);
       setReminderEnabled(settings.enabled);
       setReminderInterval(settings.interval);
+    }
+
+    const savedPreferences = localStorage.getItem('waterTrackerPreferences');
+    if (savedPreferences) {
+      const preferences = JSON.parse(savedPreferences);
+      if (typeof preferences.dailyGoal === 'number' && preferences.dailyGoal > 0) {
+        setDailyGoal(preferences.dailyGoal);
+      }
     }
   }, []);
 
@@ -58,7 +69,15 @@ function App() {
   }, [reminderEnabled, reminderInterval]);
 
   useEffect(() => {
+    const preferences = {
+      dailyGoal
+    };
+    localStorage.setItem('waterTrackerPreferences', JSON.stringify(preferences));
+  }, [dailyGoal]);
+
+  useEffect(() => {
     if (!reminderEnabled) return;
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
 
     const intervalMs = reminderInterval * 60 * 1000;
     const timer = setInterval(() => {
@@ -74,7 +93,7 @@ function App() {
   }, [reminderEnabled, reminderInterval]);
 
   const addWater = (amount: number) => {
-    setWaterIntake(prev => Math.min(prev + amount, DAILY_GOAL + 1000));
+    setWaterIntake(prev => Math.min(prev + amount, dailyGoal + 1000));
     setLogs(prev => [...prev, { amount, timestamp: Date.now() }]);
   };
 
@@ -93,17 +112,31 @@ function App() {
     }
   };
 
+  const handleGoalUpdate = () => {
+    const goal = parseInt(customGoal);
+    if (goal && goal > 0) {
+      setDailyGoal(goal);
+      setCustomGoal('');
+    }
+  };
+
   const toggleReminder = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      alert('This browser does not support web notifications.');
+      return;
+    }
+
     if (!reminderEnabled && Notification.permission !== 'granted') {
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') {
+        alert('Notification permission denied. Enable notifications in browser settings.');
         return;
       }
     }
     setReminderEnabled(!reminderEnabled);
   };
 
-  const progress = (waterIntake / DAILY_GOAL) * 100;
+  const progress = (waterIntake / dailyGoal) * 100;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-900 via-blue-800 to-teal-900 relative overflow-hidden">
@@ -127,7 +160,7 @@ function App() {
 
         <div className="grid md:grid-cols-2 gap-8 mb-8">
           <div className="backdrop-blur-xl bg-white/10 rounded-3xl p-8 border border-white/20 shadow-2xl">
-            <WaterProgress progress={progress} waterIntake={waterIntake} dailyGoal={DAILY_GOAL} />
+            <WaterProgress progress={progress} waterIntake={waterIntake} dailyGoal={dailyGoal} />
 
             <div className="mt-8 space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -151,6 +184,22 @@ function App() {
                 </button>
               </div>
 
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  value={customGoal}
+                  onChange={(e) => setCustomGoal(e.target.value)}
+                  placeholder={`Daily goal (current ${dailyGoal}ml)`}
+                  className="flex-1 px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-blue-200/50 focus:outline-none focus:ring-2 focus:ring-blue-300"
+                />
+                <button
+                  onClick={handleGoalUpdate}
+                  className="px-6 py-3 rounded-xl bg-teal-500/30 border border-teal-300/30 text-white hover:bg-teal-500/40 transition-all duration-300"
+                >
+                  Set Goal
+                </button>
+              </div>
+
               <button
                 onClick={() => removeWater(250)}
                 className="w-full py-3 rounded-xl bg-red-500/20 border border-red-300/30 text-red-200 hover:bg-red-500/30 transition-all duration-300 flex items-center justify-center gap-2"
@@ -167,7 +216,7 @@ function App() {
                 enabled={reminderEnabled}
                 interval={reminderInterval}
                 onToggle={toggleReminder}
-                onIntervalChange={setReminderInterval}
+                onIntervalChange={(interval) => setReminderInterval(Math.max(interval, MIN_REMINDER_INTERVAL))}
               />
             </div>
 
